@@ -14,6 +14,7 @@ Dùng cho 360vr.com.vn, pdl.vn, bookingreal.com (thay module `inc/pdl-form-notif
 - **Sửa mẫu tin** với biến `{ten}`, `{sdt}`, `{cac_truong}`, `{truong:ten_o}`… và xem trước dạng bong bóng chat.
 - **Chọn form áp dụng**: mọi form có action Custom hoặc chỉ một số form (dò cả form trong component Bricks).
 - **Người nhận riêng cho từng form**: mỗi form gửi tới mọi người nhận (mặc định) hoặc chỉ những người được tick ở từng kênh; nút "Gửi thử form này".
+- **Trang cài đặt dạng web app** (từ 2.2.0): Tổng quan có sơ đồ đường đi của tin và các bước thiết lập, tab Hướng dẫn, mọi nút có icon, dùng tốt trên điện thoại.
 - **Tự cập nhật từ GitHub Releases** như plugin thường (Plugin → Cập nhật).
 
 ## Cài đặt
@@ -67,6 +68,10 @@ Hàm tương thích module cũ: `pdl_form_notify_send_all( $data )`, `pdl_form_n
 | `pdl_form_notify_log`, `pdl_form_notify_queue` | Nhật ký (200 dòng), hàng đợi gửi lại |
 
 Token và chat_id không bao giờ in ra đầy đủ trong trang quản trị hay nhật ký.
+
+## Giấy phép font
+
+`assets/fonts/` chứa Be Vietnam Pro (400/600/700, bộ latin + vietnamese), giấy phép SIL Open Font License 1.1, xem `assets/fonts/OFL.txt`.
 
 ## Yêu cầu
 

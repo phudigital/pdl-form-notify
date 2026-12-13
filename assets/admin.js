@@ -2,6 +2,7 @@
 (function () {
 	'use strict';
 	var cfg = window.PDLFN || {};
+	var icons = cfg.icons || {};
 	var root = document.querySelector('.pdlfn');
 	if (!root) { return; }
 	var toastBox = root.querySelector('.pdlfn-toast');
@@ -12,11 +13,14 @@
 	function toast(message, ok) {
 		if (!message) { return; }
 		clearTimeout(toastTimer);
-		toastBox.className = 'pdlfn-toast is-show ' + (ok === false ? 'is-bad' : 'is-ok');
-		toastBox.innerHTML = esc(message).replace(/\n/g, '<br>') + '<button type="button" aria-label="Đóng">×</button>';
-		toastTimer = setTimeout(function () { toastBox.classList.remove('is-show'); }, ok === false ? 15000 : 6000);
+		var bad = ok === false;
+		toastBox.className = 'pdlfn-toast is-show ' + (bad ? 'is-bad' : 'is-ok');
+		toastBox.setAttribute('role', bad ? 'alert' : 'status');
+		toastBox.innerHTML = (bad ? icons.bad : icons.ok) + '<div class="pdlfn-toast__text">' + esc(message).replace(/\n/g, '<br>') + '</div>' +
+			'<button type="button" aria-label="Đóng thông báo">' + (icons.x || '×') + '</button>';
+		toastTimer = setTimeout(function () { toastBox.classList.remove('is-show'); }, bad ? 15000 : 6000);
 	}
-	toastBox.addEventListener('click', function (e) { if (e.target.tagName === 'BUTTON') { toastBox.classList.remove('is-show'); } });
+	toastBox.addEventListener('click', function (e) { if (e.target.closest('button')) { toastBox.classList.remove('is-show'); } });
 
 	function call(data) {
 		var body = new URLSearchParams();
@@ -50,18 +54,19 @@
 		if (confirmText && !window.confirm(confirmText)) { return Promise.resolve(); }
 		var ctx = contextOf(el);
 		var data = Object.assign({ op: op, channel: ctx.channel, key: ctx.key }, extra || {});
-		var busy = el.tagName === 'FORM' ? el.querySelector('button:not([type="button"])') : el;
-		if (busy) { busy.disabled = true; busy.classList.add('is-busy'); }
+		var busy = el.tagName === 'FORM' ? el.querySelector('button[type="submit"]') : el;
+		if (busy) { busy.disabled = true; busy.classList.add('is-busy'); busy.setAttribute('aria-busy', 'true'); }
+		function idle() { if (busy && document.contains(busy)) { busy.disabled = false; busy.classList.remove('is-busy'); busy.removeAttribute('aria-busy'); } }
 		return call(data).then(function (res) {
 			var d = (res && res.data) || {};
-			if (busy && document.contains(busy)) { busy.disabled = false; busy.classList.remove('is-busy'); }
+			idle();
 			if (!res || !res.success) { toast(d.message || 'Lỗi không rõ.', false); return res; }
 			paint(d.panels);
 			toast(d.message, d.ok === undefined ? true : d.ok);
 			return res;
 		}).catch(function () {
-			if (busy) { busy.disabled = false; busy.classList.remove('is-busy'); }
-			toast('Mất kết nối — thử lại.', false);
+			idle();
+			toast('Mất kết nối. Kiểm tra mạng rồi bấm lại.', false);
 		});
 	}
 
@@ -73,28 +78,68 @@
 		return out;
 	}
 
-	/* ---- Tabs ---- */
-	function openTab(name) {
-		root.querySelectorAll('[data-tab]').forEach(function (b) { b.classList.toggle('is-active', b.getAttribute('data-tab') === name); b.setAttribute('aria-selected', b.getAttribute('data-tab') === name); });
+	/* ---- Điều hướng ---- */
+	var tabs = Array.prototype.slice.call(root.querySelectorAll('.pdlfn-nav [data-tab]'));
+	function openTab(name, focusView) {
+		if (!root.querySelector('.pdlfn-nav [data-tab="' + name + '"]')) { return; }
+		tabs.forEach(function (b) {
+			var on = b.getAttribute('data-tab') === name;
+			b.classList.toggle('is-active', on);
+			b.setAttribute('aria-selected', on ? 'true' : 'false');
+			b.tabIndex = on ? 0 : -1;
+		});
 		root.querySelectorAll('[data-tabpanel]').forEach(function (p) { p.hidden = p.getAttribute('data-tabpanel') !== name; });
+		history.replaceState(null, '', '#' + name);
+		var active = root.querySelector('.pdlfn-nav [data-tab="' + name + '"]');
+		if (active && active.scrollIntoView && window.matchMedia('(max-width: 960px)').matches) { active.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+		if (focusView) {
+			var head = root.querySelector('[data-tabpanel="' + name + '"] .pdlfn-view__head h2');
+			if (head) { head.tabIndex = -1; head.focus({ preventScroll: true }); }
+			var app = root.querySelector('.pdlfn-app');
+			if (app && app.getBoundingClientRect().top < 0) { app.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+		}
 	}
 	var start = (location.hash || '').replace('#', '');
-	if (start && root.querySelector('[data-tab="' + start + '"]')) { openTab(start); }
+	openTab(start && root.querySelector('.pdlfn-nav [data-tab="' + start + '"]') ? start : 'overview');
+	window.addEventListener('hashchange', function () { openTab((location.hash || '').replace('#', '')); });
+
+	/* Phím mũi tên trong thanh điều hướng */
+	root.querySelector('.pdlfn-nav').addEventListener('keydown', function (e) {
+		var i = tabs.indexOf(document.activeElement);
+		if (i < 0) { return; }
+		var next = { ArrowDown: i + 1, ArrowRight: i + 1, ArrowUp: i - 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+		if (next === undefined) { return; }
+		e.preventDefault();
+		var t = tabs[(next + tabs.length) % tabs.length];
+		t.focus();
+		openTab(t.getAttribute('data-tab'));
+	});
 
 	/* ---- Lọc nhật ký ---- */
 	var filter = 'all';
 	function applyFilter() {
-		root.querySelectorAll('.pdlfn-filter button').forEach(function (b) { b.classList.toggle('is-active', b.getAttribute('data-filter') === filter); });
-		root.querySelectorAll('.pdlfn-log tbody tr').forEach(function (tr) {
+		root.querySelectorAll('.pdlfn-filter button').forEach(function (b) {
+			var on = b.getAttribute('data-filter') === filter;
+			b.classList.toggle('is-active', on);
+			b.setAttribute('aria-pressed', on ? 'true' : 'false');
+		});
+		var shown = 0, rows = root.querySelectorAll('.pdlfn-log tbody tr');
+		rows.forEach(function (tr) {
 			var show = filter === 'all' || (filter === 'fail' ? tr.getAttribute('data-ok') === '0' : tr.getAttribute('data-ch') === filter);
 			tr.hidden = !show;
+			shown += show ? 1 : 0;
 		});
+		var none = root.querySelector('.pdlfn-filter-empty');
+		if (none) { none.hidden = !rows.length || shown > 0; }
 	}
 
 	/* ---- Click ---- */
 	root.addEventListener('click', function (e) {
-		var tab = e.target.closest('[data-tab]');
-		if (tab) { openTab(tab.getAttribute('data-tab')); history.replaceState(null, '', '#' + tab.getAttribute('data-tab')); return; }
+		var tab = e.target.closest('.pdlfn-nav [data-tab]');
+		if (tab) { openTab(tab.getAttribute('data-tab')); return; }
+
+		var go = e.target.closest('[data-goto]');
+		if (go) { openTab(go.getAttribute('data-goto'), true); return; }
 
 		var f = e.target.closest('[data-filter]');
 		if (f) { filter = f.getAttribute('data-filter'); applyFilter(); return; }
@@ -103,7 +148,11 @@
 		if (reveal) {
 			var scope = reveal.closest('[data-panel]') || root;
 			var target = scope.querySelector(reveal.getAttribute('data-reveal'));
-			if (target) { target.hidden = !target.hidden; if (!target.hidden) { var i = target.querySelector('input'); if (i) { i.focus(); } } }
+			if (target) {
+				target.hidden = !target.hidden;
+				reveal.setAttribute('aria-expanded', target.hidden ? 'false' : 'true');
+				if (!target.hidden) { var i = target.querySelector('input'); if (i) { i.focus(); } }
+			}
 			return;
 		}
 
@@ -124,8 +173,18 @@
 		run(btn, op);
 	});
 
-	/* ---- Công tắc ---- */
+	/* ---- Công tắc, chọn chế độ ---- */
 	root.addEventListener('change', function (e) {
+		var forms = e.target.closest('.pdlfn-forms-form');
+		if (forms && (e.target.name === 'scope' || e.target.name === 'forms[]')) {
+			var all = !!forms.querySelector('input[name="scope"][value="all"]:checked');
+			forms.classList.toggle('is-scope-all', all);
+			forms.querySelectorAll('.pdlfn-formrow').forEach(function (row) {
+				var tick = row.querySelector('input[name="forms[]"]');
+				row.classList.toggle('is-on', row.getAttribute('data-custom') === '1' && (all || (tick && tick.checked)));
+			});
+			return;
+		}
 		var mode = e.target.closest('.pdlfn-route__mode input[type="radio"]');
 		if (mode) {
 			var pick = mode.closest('.pdlfn-route').querySelector('.pdlfn-route__pick');
@@ -134,7 +193,15 @@
 		}
 		var input = e.target.closest('input[type="checkbox"][data-op]');
 		if (!input) { return; }
-		run(input, input.getAttribute('data-op'), { value: input.checked ? 1 : 0 });
+		var label = input.closest('.pdlfn-toggle');
+		var text = label && label.querySelector('.pdlfn-toggle__text');
+		if (text) { text.textContent = input.checked ? 'Đang bật' : 'Đang tắt'; }
+		run(input, input.getAttribute('data-op'), { value: input.checked ? 1 : 0 }).then(function (res) {
+			if (res && !res.success && document.contains(input)) {
+				input.checked = !input.checked;
+				if (text) { text.textContent = input.checked ? 'Đang bật' : 'Đang tắt'; }
+			}
+		});
 	});
 
 	/* ---- Form ---- */
@@ -149,12 +216,16 @@
 		run(form, op, data);
 	});
 
-	/* Đổi tên: lưu khi rời ô / Enter */
+	/* Đổi tên: lưu khi rời ô / Enter; Esc huỷ */
 	root.addEventListener('focusout', function (e) {
 		var input = e.target.closest('.pdlfn-rename input');
 		if (!input || input.value === input.defaultValue) { return; }
-		var form = input.form;
-		run(form, 'rename', { name: input.value }).then(function (res) { if (res && res.success) { input.defaultValue = input.value; } });
+		if (!input.value.trim()) { input.value = input.defaultValue; return; }
+		run(input.form, 'rename', { name: input.value }).then(function (res) { if (res && res.success) { input.defaultValue = input.value; } });
+	});
+	root.addEventListener('keydown', function (e) {
+		var input = e.target.closest('.pdlfn-rename input');
+		if (input && e.key === 'Escape') { input.value = input.defaultValue; input.blur(); }
 	});
 
 	/* ---- Tìm chat_id: chờ tối đa 60 giây ---- */
@@ -165,34 +236,43 @@
 		var app = channel === 'tg' ? 'Telegram' : 'Zalo';
 		var wait = 60, deadline = Date.now() + wait * 1000, timer, stop = false;
 		btn.disabled = true;
+		btn.classList.add('is-busy');
 		box.hidden = false;
-		box.innerHTML = '<div class="pdlfn-wait"><span class="pdlfn-spin"></span><div><strong>Đang chờ tin nhắn… <span data-count>' + wait + '</span>s</strong><br>Mở ' + app + ', nhắn <strong>1 tin bất kỳ cho bot</strong> ngay bây giờ (người cần nhận thông báo tự nhắn).</div><button type="button" class="button-link" data-stop>Dừng</button></div>';
-		box.querySelector('[data-stop]').addEventListener('click', function () { stop = true; done('Đã dừng.'); });
+		box.innerHTML = '<div class="pdlfn-wait"><span class="pdlfn-spin" aria-hidden="true"></span><div><strong>Đang chờ tin nhắn, còn <span data-count>' + wait + '</span> giây</strong><br>Người cần nhận thông báo mở ' + app + ' và nhắn bot một tin bất kỳ ngay bây giờ.</div>' +
+			'<button type="button" class="pdlfn-btn pdlfn-btn--secondary pdlfn-btn--sm" data-stop>' + (icons.stop || '') + '<span>Dừng</span></button></div>';
+		box.querySelector('[data-stop]').addEventListener('click', function () { stop = true; done(note('Đã dừng chờ. Bấm lại nút khi người nhận sẵn sàng nhắn bot.')); });
 		timer = setInterval(function () { var c = box.querySelector('[data-count]'); if (c) { c.textContent = Math.max(0, Math.round((deadline - Date.now()) / 1000)); } }, 1000);
 		var found = {};
-		function done(html) { clearInterval(timer); btn.disabled = false; if (html !== null) { box.innerHTML = html; } }
+		function note(text, bad) { return '<p class="pdlfn-note' + (bad ? ' is-bad' : '') + '">' + (bad ? icons.bad : icons.clock) + '<span>' + esc(text) + '</span></p>'; }
+		function done(html) {
+			clearInterval(timer);
+			btn.disabled = false;
+			btn.classList.remove('is-busy');
+			if (html !== null) { box.innerHTML = html; }
+		}
 		function show() {
 			var list = Object.keys(found).map(function (k) { return found[k]; });
-			var html = '<p>✅ Thấy ' + list.length + ' cuộc trò chuyện — bấm <strong>Thêm</strong> người cần nhận:</p><ul class="pdlfn-found">';
+			var html = '<p class="pdlfn-found-head">' + icons.ok + 'Thấy ' + list.length + ' cuộc trò chuyện. Bấm Thêm ở người cần nhận tin:</p><ul class="pdlfn-found">';
 			list.forEach(function (c) {
-				html += '<li><div><strong>' + esc(c.name) + '</strong><small>' + esc(c.type) + (c.text ? ' · “' + esc(c.text) + '”' : '') + ' · <code>' + esc(c.id) + '</code></small></div>' +
-					(c.known ? '<span class="pdlfn-pill is-ok">Đã có</span>' : '<button type="button" class="button button-primary button-small" data-use="' + esc(c.id) + '" data-name="' + esc(c.name) + '">Thêm</button>') + '</li>';
+				html += '<li><div><strong>' + esc(c.name) + '</strong><small>' + esc(c.type) + (c.text ? ', nhắn: “' + esc(c.text) + '”' : '') + ', <code>' + esc(c.id) + '</code></small></div>' +
+					(c.known ? '<span class="pdlfn-pill is-ok"><i aria-hidden="true"></i>Đã có trong danh sách</span>'
+						: '<button type="button" class="pdlfn-btn pdlfn-btn--primary pdlfn-btn--sm" data-use="' + esc(c.id) + '" data-name="' + esc(c.name) + '">' + (icons.plus || '') + '<span>Thêm</span></button>') + '</li>';
 			});
-			box.innerHTML = html + '</ul><p class="pdlfn-hint">Muốn thêm người khác: bấm lại nút và để người đó nhắn bot.</p>';
+			box.innerHTML = html + '</ul><p class="pdlfn-muted">Thêm người khác: bấm lại nút và để người đó nhắn bot.</p>';
 		}
 		function poll() {
 			if (stop) { return; }
 			call({ op: 'find', channel: channel }).then(function (res) {
 				if (stop) { return; }
 				var d = (res && res.data) || {};
-				if (!res || !res.success) { done('<p class="pdlfn-red">❌ ' + esc(d.message || 'Lỗi không rõ.') + '</p>'); return; }
+				if (!res || !res.success) { done(note(d.message || 'Lỗi không rõ.', true)); return; }
 				(d.chats || []).forEach(function (c) { found[c.id] = c; });
 				if (Object.keys(found).length) { done(null); show(); return; }
-				if (Date.now() < deadline - 3000) { poll(); return; }
-				done('<p>⏳ Hết ' + wait + ' giây chưa thấy tin nhắn mới. Bấm lại nút rồi nhắn bot ngay trong lúc đang chờ.</p>');
+				if (Date.now() < deadline - 3000) { setTimeout(poll, 1000); return; }
+				done(note('Hết ' + wait + ' giây mà chưa có tin nhắn mới. Bấm lại nút, rồi nhắn bot trong lúc đang chờ.'));
 			}).catch(function () {
 				if (Date.now() < deadline - 3000) { setTimeout(poll, 1500); return; }
-				done('<p class="pdlfn-red">❌ Mất kết nối hoặc máy chủ quá thời gian — thử lại.</p>');
+				done(note('Mất kết nối hoặc máy chủ phản hồi quá lâu. Bấm lại nút.', true));
 			});
 		}
 		poll();
