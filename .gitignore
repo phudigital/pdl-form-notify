@@ -1,0 +1,4 @@
+build/
+*.zip
+notes.md
+.DS_Store

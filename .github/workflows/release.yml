@@ -1,0 +1,36 @@
+# Đẩy tag vX.Y.Z → dựng pdl-form-notify.zip (đúng tên thư mục plugin) và tạo GitHub Release.
+# Các site đã cài plugin sẽ thấy bản mới ở Plugin → Cập nhật (đệm tối đa 6 giờ).
+name: release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Kiểm version khớp tag
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          HEAD_VER=$(grep -m1 -E '^\s*\*\s*Version:' pdl-form-notify.php | awk '{print $NF}')
+          CONST_VER=$(grep -m1 "PDLFN_VERSION'," pdl-form-notify.php | sed -E "s/.*'([0-9.]+)'.*/\1/")
+          echo "tag=$TAG header=$HEAD_VER const=$CONST_VER"
+          test "$TAG" = "$HEAD_VER" && test "$TAG" = "$CONST_VER"
+      - name: Lint PHP
+        run: find . -name '*.php' -not -path './.git/*' -print0 | xargs -0 -n1 php -l
+      - name: Dựng zip
+        run: |
+          mkdir -p build/pdl-form-notify
+          rsync -a --exclude-from=.distignore ./ build/pdl-form-notify/
+          cd build && zip -rq ../pdl-form-notify.zip pdl-form-notify
+      - name: Ghi chú phát hành từ CHANGELOG
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          awk -v v="## $VER" '$0 ~ "^## " {p = (index($0, v) == 1)} p' CHANGELOG.md > notes.md
+          test -s notes.md || echo "Bản $VER" > notes.md
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: pdl-form-notify.zip
+          body_path: notes.md
