@@ -1,5 +1,13 @@
 # Nhật ký thay đổi
 
+## 2.1.0
+
+- Người nhận riêng cho từng form: tab "Form áp dụng" → mỗi form chọn "Mọi người nhận" (như cũ) hoặc "Chọn người nhận" rồi tick người theo từng kênh. Không tick ai ở một kênh = form đó không gửi kênh này.
+- Nút "Gửi thử form này": gửi tin mẫu tới đúng người nhận của form.
+- Dòng "Chỉ nhận: …" / "Nhận mọi form" dưới mỗi người nhận khi có form chọn người riêng.
+- Nhật ký ghi rõ khi người nhận được chọn của form đang tắt hoặc đã xoá.
+- "Gửi thử tất cả" ở từng kênh vẫn gửi mọi người nhận đang bật.
+
 ## 2.0.0
 
 Bản plugin đầu tiên, thay module `inc/pdl-form-notify.php` trong child theme.

@@ -3,7 +3,7 @@
  * Plugin Name:       PDL Form Notify
  * Plugin URI:        https://github.com/phudigital/pdl-form-notify
  * Description:       Form Bricks gửi thêm thông báo tới Telegram và Zalo Bot: nhiều người nhận, mẫu tin sửa được, tự gửi lại khi lỗi, nhật ký. Tự cập nhật từ GitHub.
- * Version:           2.0.0
+ * Version:           2.1.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            Phú Digital
@@ -18,7 +18,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'PDLFN_VERSION', '2.0.0' );
+define( 'PDLFN_VERSION', '2.1.0' );
 define( 'PDLFN_FILE', __FILE__ );
 define( 'PDLFN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'PDLFN_URL', plugin_dir_url( __FILE__ ) );
