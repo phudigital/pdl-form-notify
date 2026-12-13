@@ -13,6 +13,7 @@ Dùng cho 360vr.com.vn, pdl.vn, bookingreal.com (thay module `inc/pdl-form-notif
 - **Nhật ký** 200 lần gửi gần nhất, lọc theo lỗi / kênh.
 - **Sửa mẫu tin** với biến `{ten}`, `{sdt}`, `{cac_truong}`, `{truong:ten_o}`… và xem trước dạng bong bóng chat.
 - **Chọn form áp dụng**: mọi form có action Custom hoặc chỉ một số form (dò cả form trong component Bricks).
+- **Người nhận riêng cho từng form**: mỗi form gửi tới mọi người nhận (mặc định) hoặc chỉ những người được tick ở từng kênh; nút "Gửi thử form này".
 - **Tự cập nhật từ GitHub Releases** như plugin thường (Plugin → Cập nhật).
 
 ## Cài đặt
@@ -39,7 +40,8 @@ scripts/release.sh X.Y.Z
 ## Hook cho code riêng của từng site
 
 ```php
-// Đổi danh sách chat_id theo dữ liệu form (vd. bookingreal chia nhóm theo dự án)
+// Đổi danh sách chat_id theo dữ liệu form (vd. bookingreal chia nhóm theo dự án).
+// $ids đã được lọc theo "người nhận riêng của form" (nếu form có chọn) trước khi vào filter này.
 add_filter( 'pdl_form_notify_chat_ids', function ( array $ids, string $channel, array $data ) { return $ids; }, 10, 3 );
 
 // Sửa nội dung tin trước khi gửi
@@ -61,7 +63,7 @@ Hàm tương thích module cũ: `pdl_form_notify_send_all( $data )`, `pdl_form_n
 | `pdl_form_notify_zalo_token`, `pdl_form_notify_tg_token` | Token bot (giữ tên cũ) |
 | `pdl_form_notify_recipients` | Người nhận theo kênh (tên, bật/tắt, trạng thái) |
 | `pdl_form_notify_zalo_chat`, `pdl_form_notify_tg_chat` | Danh sách chat_id đang bật — đồng bộ ngược để code cũ vẫn đọc được |
-| `pdl_form_notify_settings` | Bật kênh, mẫu tin, form áp dụng, tự gửi lại |
+| `pdl_form_notify_settings` | Bật kênh, mẫu tin, form áp dụng, tự gửi lại; `routes` = `[form_id => [kênh => [key người nhận]]]` (form không có trong `routes` gửi mọi người nhận; kênh rỗng = không gửi kênh đó) |
 | `pdl_form_notify_log`, `pdl_form_notify_queue` | Nhật ký (200 dòng), hàng đợi gửi lại |
 
 Token và chat_id không bao giờ in ra đầy đủ trong trang quản trị hay nhật ký.

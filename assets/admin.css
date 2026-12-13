@@ -138,6 +138,17 @@
 .pdlfn-forms label { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; cursor: pointer; }
 .pdlfn-forms label > span { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .pdlfn-forms small { flex-basis: 100%; color: var(--pf-mute); }
+.pdlfn-route { padding: 0 12px 12px 36px; }
+.pdlfn-route__mode { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 13px; }
+.pdlfn-route__mode > span { color: var(--pf-mute); }
+.pdlfn-route__mode label { display: inline-flex; gap: 5px; align-items: center; padding: 0; cursor: pointer; }
+.pdlfn-route__mode .button { margin-left: auto; }
+.pdlfn-route__pick { margin-top: 10px; padding: 10px 12px; background: var(--pf-soft); border: 1px solid var(--pf-line); border-radius: 8px; }
+.pdlfn-route__pick fieldset { margin: 0 0 8px; padding: 0; border: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; }
+.pdlfn-route__pick legend { float: left; width: 72px; font-weight: 600; font-size: 12px; padding: 0; }
+.pdlfn-route__pick fieldset label { display: inline-flex; gap: 5px; align-items: center; padding: 0; cursor: pointer; font-size: 13px; }
+.pdlfn-route__pick .pdlfn-hint { margin: 4px 0 0; }
+.pdlfn-person__forms { margin: 4px 0 0; font-size: 12px; color: var(--pf-mute); }
 
 /* Bảng / nhật ký */
 .pdlfn-scroll { overflow-x: auto; }
@@ -166,6 +177,9 @@
 	.pdlfn-grid, .pdlfn-tpl { grid-template-columns: 1fr; }
 }
 @media (max-width: 760px) {
+	.pdlfn-route { padding-left: 12px; }
+	.pdlfn-route__mode .button { margin-left: 0; }
+	.pdlfn-route__pick legend { float: none; width: 100%; }
 	.pdlfn-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 	.pdlfn-card { padding: 14px; }
 	.pdlfn-head h1 { font-size: 20px; }

@@ -28,6 +28,7 @@ class PDLFN_Sender {
 	/**
 	 * Gửi một tin form.
 	 * $opts: force (bool) gửi cả kênh chưa bật · channel (string) chỉ một kênh · key (string) chỉ một người nhận ·
+	 *        all (bool) bỏ qua người nhận riêng của form (nút "Gửi thử tất cả") ·
 	 *        test (bool) đánh dấu tin thử · context (string) tên form trong nhật ký.
 	 * Trả danh sách kết quả từng người nhận.
 	 */
@@ -50,13 +51,19 @@ class PDLFN_Sender {
 				$rows     = PDLFN_Store::recipients( $channel );
 				$chat_ids = isset( $rows[ $opts['key'] ] ) ? array( $rows[ $opts['key'] ]['id'] ) : array();
 			} else {
-				$chat_ids = array_values( wp_list_pluck( PDLFN_Store::active_recipients( $channel ), 'id' ) );
+				$form_id = (string) ( $data['form_id'] ?? '' );
+				if ( empty( $opts['all'] ) && PDLFN_Store::route_skips( $channel, $form_id ) ) {
+					continue; // form này không gửi kênh này.
+				}
+				$rows     = empty( $opts['all'] ) ? PDLFN_Store::recipients_for( $channel, $form_id ) : PDLFN_Store::active_recipients( $channel );
+				$chat_ids = array_values( wp_list_pluck( $rows, 'id' ) );
 				$chat_ids = (array) apply_filters( 'pdl_form_notify_chat_ids', $chat_ids, $channel, $data );
 			}
 			$chat_ids = array_values( array_unique( array_filter( array_map( array( 'PDLFN_Store', 'clean_chat_id' ), $chat_ids ) ) ) );
 			if ( ! $chat_ids ) {
-				$results[] = array( 'channel' => $channel, 'recipient' => '—', 'ok' => false, 'note' => 'Chưa có người nhận đang bật', 'kind' => 'error' );
-				PDLFN_Store::log( array( 'channel' => $channel, 'ok' => 0, 'note' => 'Chưa có người nhận đang bật', 'context' => $context, 'test' => ! empty( $opts['test'] ) ) );
+				$why       = ( empty( $opts['key'] ) && empty( $opts['all'] ) && null !== PDLFN_Store::route( $data['form_id'] ?? '' ) ) ? 'Người nhận chọn riêng cho form này đang tắt hoặc đã xoá' : 'Chưa có người nhận đang bật';
+				$results[] = array( 'channel' => $channel, 'recipient' => '—', 'ok' => false, 'note' => $why, 'kind' => 'error' );
+				PDLFN_Store::log( array( 'channel' => $channel, 'ok' => 0, 'note' => $why, 'context' => $context, 'test' => ! empty( $opts['test'] ) ) );
 				continue;
 			}
 			$text = (string) apply_filters( 'pdl_form_notify_message', PDLFN_Message::build( $data ), $channel, $data );

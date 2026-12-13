@@ -56,6 +56,7 @@ class PDLFN_Store {
 				'zalo_enabled' => 0,
 				'scope'        => 'all', // all = mọi form có action Custom; list = chỉ form đã chọn.
 				'forms'        => array(),
+				'routes'       => array(), // form_id => [ kênh => [key người nhận] ]; form không có ở đây = gửi mọi người nhận.
 				'template'     => '',    // trống = mẫu mặc định (mẫu A).
 				'retry'        => 1,     // tự gửi lại khi lỗi mạng / máy chủ bận.
 				'skip_utm'     => 1,     // bỏ trường ẩn utm_* khỏi tin.
@@ -152,6 +153,36 @@ class PDLFN_Store {
 				return ! empty( $row['active'] );
 			}
 		);
+	}
+
+	/**
+	 * Người nhận riêng của một form: null = form gửi mọi người nhận đang bật;
+	 * mảng [ kênh => [key] ] = chỉ những người được chọn (kênh rỗng = không gửi kênh đó).
+	 */
+	public static function route( $form_id ) {
+		$routes  = (array) self::settings()['routes'];
+		$form_id = (string) $form_id;
+		if ( '' === $form_id || ! isset( $routes[ $form_id ] ) || ! is_array( $routes[ $form_id ] ) ) {
+			return null;
+		}
+		return $routes[ $form_id ];
+	}
+
+	/** Người nhận đang bật sẽ nhận tin của form này ở một kênh. */
+	public static function recipients_for( $channel, $form_id ) {
+		$rows  = self::active_recipients( $channel );
+		$route = self::route( $form_id );
+		if ( null === $route ) {
+			return $rows;
+		}
+		$keys = array_map( 'strval', (array) ( $route[ $channel ] ?? array() ) );
+		return array_intersect_key( $rows, array_flip( $keys ) );
+	}
+
+	/** Form có chọn người nhận riêng và không chọn ai ở kênh này → bỏ qua kênh (không phải lỗi). */
+	public static function route_skips( $channel, $form_id ) {
+		$route = self::route( $form_id );
+		return null !== $route && empty( $route[ $channel ] );
 	}
 
 	public static function new_recipient( $chat_id, $name ) {

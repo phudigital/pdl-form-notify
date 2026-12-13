@@ -120,11 +120,18 @@
 		if (!btn) { return; }
 		var op = btn.getAttribute('data-op');
 		if (op === 'find') { find(btn); return; }
+		if (op === 'test_form') { run(btn, op, { form: btn.getAttribute('data-form') }); return; }
 		run(btn, op);
 	});
 
 	/* ---- Công tắc ---- */
 	root.addEventListener('change', function (e) {
+		var mode = e.target.closest('.pdlfn-route__mode input[type="radio"]');
+		if (mode) {
+			var pick = mode.closest('.pdlfn-route').querySelector('.pdlfn-route__pick');
+			if (pick) { pick.hidden = mode.value !== 'pick'; }
+			return;
+		}
 		var input = e.target.closest('input[type="checkbox"][data-op]');
 		if (!input) { return; }
 		run(input, input.getAttribute('data-op'), { value: input.checked ? 1 : 0 });

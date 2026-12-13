@@ -296,6 +296,10 @@ class PDLFN_Admin {
 						<span class="pdlfn-pill is-<?php echo esc_attr( $active ? $state[0] : 'off' ); ?>"><?php echo esc_html( $active ? $state[1] : 'Đang tắt' ); ?></span>
 						<?php echo $row['last_time'] ? '<span class="pdlfn-muted">' . esc_html( self::date( $row['last_time'] ) ) . '</span>' : ''; ?>
 					</small>
+					<?php $receives = self::recipient_forms( $channel, $key ); ?>
+					<?php if ( '' !== $receives ) : ?>
+						<p class="pdlfn-person__forms"><?php echo esc_html( $receives ); ?></p>
+					<?php endif; ?>
 					<?php if ( $active && in_array( $row['state'], array( 'invalid', 'error' ), true ) && $row['last_note'] ) : ?>
 						<p class="pdlfn-person__err"><?php echo esc_html( $row['last_note'] ); ?></p>
 					<?php endif; ?>
@@ -310,12 +314,52 @@ class PDLFN_Admin {
 		<?php
 	}
 
+	/** "Nhận: form A, form B" — chỉ hiện khi có form chọn người nhận riêng. */
+	private static function recipient_forms( $channel, $key ) {
+		$routes = (array) PDLFN_Store::settings()['routes'];
+		if ( ! $routes ) {
+			return '';
+		}
+		$names = array();
+		$total = 0;
+		foreach ( PDLFN_Bricks::detect_forms() as $id => $form ) {
+			if ( ! self::form_applies( $id, $form ) ) {
+				continue;
+			}
+			++$total;
+			$route = PDLFN_Store::route( $id );
+			if ( null === $route || in_array( (string) $key, array_map( 'strval', (array) ( $route[ $channel ] ?? array() ) ), true ) ) {
+				$names[] = self::form_name( $id, $form );
+			}
+		}
+		if ( ! $total ) {
+			return '';
+		}
+		if ( ! $names ) {
+			return 'Không nhận form nào (xem tab Form áp dụng)';
+		}
+		return count( $names ) === $total ? 'Nhận mọi form' : 'Chỉ nhận: ' . implode( ', ', $names );
+	}
+
+	private static function form_name( $id, array $form ) {
+		return $form['name'] ? $form['name'] : ( $form['label'] ? $form['label'] : 'Form #' . $id );
+	}
+
+	/** Form đang được gửi tin theo phạm vi đã chọn (có action Custom; nếu "chỉ form được tick" thì phải được tick). */
+	private static function form_applies( $id, array $form ) {
+		$settings = PDLFN_Store::settings();
+		if ( empty( $form['custom'] ) ) {
+			return false;
+		}
+		return 'list' !== $settings['scope'] || in_array( (string) $id, array_map( 'strval', (array) $settings['forms'] ), true );
+	}
+
 	private static function help_box() {
 		?>
 		<details class="pdlfn-card pdlfn-help">
 			<summary>Hướng dẫn nhanh &amp; xử lý lỗi thường gặp</summary>
 			<ul>
-				<li><strong>Nhiều người cùng nhận:</strong> thêm từng người vào danh sách. Mỗi form mới gửi tới mọi người nhận đang bật. Zalo: mỗi tin tới mỗi người tính 1 tin vào hạn mức tháng của bot.</li>
+				<li><strong>Nhiều người cùng nhận:</strong> thêm từng người vào danh sách. Mặc định mỗi form gửi tới mọi người nhận đang bật; muốn form nào gửi người khác thì vào tab <em>Form áp dụng</em> → "Chọn người nhận". Zalo: mỗi tin tới mỗi người tính 1 tin vào hạn mức tháng của bot.</li>
 				<li><strong>⚠ chat_id hỏng</strong> (Zalo mã 410, Telegram "chat not found"/"blocked"): chat_id thuộc bot khác (vừa đổi token) hoặc người nhận đã chặn/xoá bot. Xoá người đó rồi thêm lại bằng nút tự động.</li>
 				<li><strong>Token sai / bị thu hồi:</strong> đổi token mới, rồi thêm lại người nhận (chat_id gắn với từng bot).</li>
 				<li><strong>Lỗi mạng / máy chủ bận:</strong> plugin tự gửi lại sau 2, 10, 30 phút (xem tab Nhật ký).</li>
@@ -386,15 +430,31 @@ class PDLFN_Admin {
 			<?php else : ?>
 				<ul class="pdlfn-forms">
 					<?php foreach ( $forms as $id => $form ) : ?>
+						<?php
+						$route = PDLFN_Store::route( $id );
+						$pick  = null !== $route;
+						$base  = 'route[' . $id . ']';
+						?>
 						<li>
 							<label>
 								<input type="checkbox" name="forms[]" value="<?php echo esc_attr( $id ); ?>" <?php checked( in_array( (string) $id, array_map( 'strval', (array) $settings['forms'] ), true ) ); ?>>
 								<span>
-									<strong><?php echo esc_html( $form['name'] ? $form['name'] : ( $form['label'] ? $form['label'] : 'Form #' . $id ) ); ?></strong>
+									<strong><?php echo esc_html( self::form_name( $id, $form ) ); ?></strong>
 									<?php echo $form['custom'] ? '<span class="pdlfn-pill is-ok">✓ có action Custom</span>' : '<span class="pdlfn-pill is-warn">chưa có action Custom</span>'; ?>
 									<small><?php echo esc_html( $form['where'] ); ?> · form #<?php echo esc_html( $id ); ?> · actions: <?php echo esc_html( $form['actions'] ? $form['actions'] : '—' ); ?></small>
 								</span>
 							</label>
+							<div class="pdlfn-route">
+								<div class="pdlfn-route__mode">
+									<span>Gửi tới:</span>
+									<label><input type="radio" name="<?php echo esc_attr( $base ); ?>[mode]" value="all" <?php checked( ! $pick ); ?>> Mọi người nhận</label>
+									<label><input type="radio" name="<?php echo esc_attr( $base ); ?>[mode]" value="pick" <?php checked( $pick ); ?>> Chọn người nhận</label>
+									<button type="button" class="button button-small" data-op="test_form" data-form="<?php echo esc_attr( $id ); ?>" title="Gửi tin mẫu tới đúng người nhận của form này (đã lưu)">Gửi thử form này</button>
+								</div>
+								<div class="pdlfn-route__pick" <?php echo $pick ? '' : 'hidden'; ?>>
+									<?php echo self::route_picker( $base, $route ); // phpcs:ignore WordPress.Security.EscapeOutput ?>
+								</div>
+							</div>
 						</li>
 					<?php endforeach; ?>
 				</ul>
@@ -402,6 +462,31 @@ class PDLFN_Admin {
 			<div class="pdlfn-add"><button class="button button-primary">Lưu</button></div>
 		</form>
 		<?php
+	}
+
+	/** Ô tick người nhận theo kênh cho một form (HTML đã escape). */
+	private static function route_picker( $base, $route ) {
+		$html = '';
+		$any  = false;
+		foreach ( PDLFN_Store::channels() as $channel => $meta ) {
+			$rows = PDLFN_Store::recipients( $channel );
+			if ( ! $rows ) {
+				continue;
+			}
+			$any     = true;
+			$checked = array_map( 'strval', (array) ( $route[ $channel ] ?? array() ) );
+			$html   .= '<fieldset><legend>' . esc_html( $meta['short'] ) . '</legend>';
+			foreach ( $rows as $key => $row ) {
+				$html .= '<label><input type="checkbox" name="' . esc_attr( $base . '[' . $channel . '][]' ) . '" value="' . esc_attr( $key ) . '"' . checked( in_array( (string) $key, $checked, true ), true, false ) . '> '
+					. esc_html( $row['name'] ) . ' <code>' . esc_html( PDLFN_Store::mask( $row['id'] ) ) . '</code>'
+					. ( empty( $row['active'] ) ? ' <span class="pdlfn-pill is-off">đang tắt</span>' : '' ) . '</label>';
+			}
+			$html .= '</fieldset>';
+		}
+		if ( ! $any ) {
+			return '<p class="pdlfn-empty">Chưa có người nhận nào — thêm ở tab Kênh &amp; người nhận.</p>';
+		}
+		return $html . '<p class="pdlfn-hint">Không tick ai ở một kênh = form này không gửi kênh đó. Người nhận thêm sau sẽ không tự có trong form chọn riêng.</p>';
 	}
 
 	/* ------------------------------------------------------------------ */
@@ -536,7 +621,7 @@ class PDLFN_Admin {
 		if ( in_array( $op, $ch_ops, true ) && ! PDLFN_Store::channel_ok( $channel ) ) {
 			wp_send_json_error( array( 'message' => 'Kênh không hợp lệ.' ) );
 		}
-		$channel_panels = array( 'overview', 'channel-' . $channel );
+		$channel_panels = array( 'overview', 'channel-' . $channel, 'forms' );
 
 		switch ( $op ) {
 			case 'toggle_channel':
@@ -599,7 +684,7 @@ class PDLFN_Admin {
 
 			case 'test_recipient':
 			case 'test_channel':
-				$opts = array( 'force' => true, 'channel' => $channel, 'test' => true, 'context' => 'Gửi thử' );
+				$opts = array( 'force' => true, 'channel' => $channel, 'test' => true, 'all' => true, 'context' => 'Gửi thử' );
 				if ( 'test_recipient' === $op ) {
 					$opts['key'] = $key;
 				}
@@ -626,13 +711,40 @@ class PDLFN_Admin {
 			case 'save_forms':
 				$detected = array_map( 'strval', array_keys( PDLFN_Bricks::detect_forms() ) );
 				$forms    = array_values( array_intersect( array_map( 'sanitize_key', (array) ( $post['forms'] ?? array() ) ), $detected ) );
+				$routes   = array();
+				foreach ( (array) ( $post['route'] ?? array() ) as $form_id => $route ) {
+					$form_id = sanitize_key( $form_id );
+					if ( ! in_array( $form_id, $detected, true ) || ! is_array( $route ) || 'pick' !== ( $route['mode'] ?? '' ) ) {
+						continue;
+					}
+					$routes[ $form_id ] = array();
+					foreach ( array_keys( PDLFN_Store::channels() ) as $ch ) {
+						$keys                      = array_map( 'sanitize_key', (array) ( $route[ $ch ] ?? array() ) );
+						$routes[ $form_id ][ $ch ] = array_values( array_intersect( $keys, array_map( 'strval', array_keys( PDLFN_Store::recipients( $ch ) ) ) ) );
+					}
+				}
 				PDLFN_Store::update_settings(
 					array(
-						'scope' => ( isset( $post['scope'] ) && 'list' === $post['scope'] ) ? 'list' : 'all',
-						'forms' => $forms,
+						'scope'  => ( isset( $post['scope'] ) && 'list' === $post['scope'] ) ? 'list' : 'all',
+						'forms'  => $forms,
+						'routes' => $routes,
 					)
 				);
-				wp_send_json_success( array( 'message' => 'Đã lưu form áp dụng.', 'panels' => self::panels( array( 'forms' ) ) ) );
+				wp_send_json_success( array( 'message' => 'Đã lưu form áp dụng và người nhận từng form.', 'panels' => self::panels( array( 'forms', 'channel-zalo', 'channel-tg' ) ) ) );
+				break;
+
+			case 'test_form':
+				$form_id = sanitize_key( $post['form'] ?? '' );
+				$forms   = PDLFN_Bricks::detect_forms();
+				if ( ! isset( $forms[ $form_id ] ) ) {
+					wp_send_json_error( array( 'message' => 'Không thấy form.' ) );
+				}
+				$data              = PDLFN_Message::sample_data();
+				$data['form_id']   = $form_id;
+				$data['form_name'] = self::form_name( $form_id, $forms[ $form_id ] );
+				$results           = PDLFN_Sender::dispatch( $data, array( 'test' => true, 'context' => 'Gửi thử: ' . $data['form_name'] ) );
+				list( $ok, $msg )  = $results ? self::results_message( $results ) : array( false, 'Form này chưa gửi tới ai: kênh chưa bật, hoặc form chọn người nhận riêng mà chưa tick ai (nhớ bấm Lưu trước khi gửi thử).' );
+				wp_send_json_success( array( 'message' => $msg, 'ok' => $ok, 'panels' => self::panels( array( 'overview', 'channel-zalo', 'channel-tg', 'log' ) ) ) );
 				break;
 
 			case 'refresh_forms':
